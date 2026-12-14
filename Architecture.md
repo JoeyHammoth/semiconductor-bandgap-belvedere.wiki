@@ -1,13 +1,13 @@
 # Architecture
 
-A static SvelteKit 3 site on GitHub Pages. No server, database, accounts or paid API at any stage. Inference runs client-side: Rust compiled to WebAssembly in a small pool of Web Workers; the GPU is reserved for visuals and particle inference.
+A static SvelteKit site on GitHub Pages. No server, database, accounts or paid API at any stage. Inference runs client-side: Rust compiled to WebAssembly in a small pool of Web Workers; the GPU is reserved for visuals and particle inference.
 
 ## Data flow
 
 ```mermaid
 flowchart LR
   subgraph Offline[Offline: free compute]
-    Data[Hash-pinned data] --> Refs[NumPyro + dynesty references]
+    Data[Reference runs and weights] --> Refs[NumPyro + dynesty references]
     Data --> Train[Train NPE]
     Train --> Weights[Quantised weights]
   end
@@ -27,11 +27,11 @@ flowchart LR
 crates/bgo-*      physics, AD, inference, information, OT, state space, NN, EPM, WASM
 web/              SvelteKit app: engine, scenes, UI, state
 train/            simulator, NPE training, reference posteriors, exports
-data/             raw/clean runs, schema.json, manifest.json
+data/             empty raw/clean slots, schema.json, manifest.json
 docs/             model, architecture, validation, a11y, licences, data, ADRs
 source/           immutable input material (report, handout, design document)
-scripts/          size budgets, data hashing
-.github/workflows ci.yml, deploy.yml
+scripts/          size budgets, data hashing, release helpers
+.github/workflows ci, deploy, docs-check, ledger, refs, routes, thermal-hmc
 ```
 
 ## Boundaries
@@ -43,15 +43,21 @@ scripts/          size budgets, data hashing
 | Offline ↔ site | committed JSON, weights, golden vectors with hashes | reproducible, no backend |
 | Scene ↔ engine | scenes request numbers, never compute physics | every visual traces to a computation |
 
+The worker protocol is defined once in `web/src/lib/engine/protocol.ts` and mirrored by the `bgo-wasm` exports. Adding a message kind is a two-file change plus a test.
+
 ## Worker model
 
-GitHub Pages cannot send COOP/COEP headers, so there is no `SharedArrayBuffer` and no WASM threading. Parallelism is several workers, each with its own WASM instance; chains map to workers. The pool is `min(hardwareConcurrency − 1, 4)`, 2 on mobile. Cancellation terminates and respawns the worker. Seeds are deterministic and part of the URL state.
+GitHub Pages cannot send COOP/COEP headers, so there is no `SharedArrayBuffer` and no WASM threading. Parallelism is several workers, each with its own WASM instance; chains map to workers.
 
-Compiling the module once and transferring the `WebAssembly.Module` to each worker is the target design; the current shell loads the glue per worker and is tracked in the Phase 0 WASM ticket.
+- The main thread compiles the module once with `WebAssembly.compileStreaming` and transfers the compiled `WebAssembly.Module` to each worker.
+- Pool size is `min(hardwareConcurrency − 1, 4)`, 2 on mobile.
+- Cancellation terminates and respawns the worker, because WASM loops are not interruptible.
+- Progress streams as `postMessage` events; large arrays are transferred, not cloned.
+- Seeds are deterministic and part of the URL state, so any view can be re-run exactly.
 
 ## State
 
-Model, dataset, slider values and seeds live in a URL-hash permalink (CBOR + deflate planned; base64url JSON today). Heavy results are cached in IndexedDB keyed by content hash. There are no accounts and no cookies.
+Model, dataset, slider values and seeds live in a URL-hash permalink: CBOR → deflate (`fflate`) → base64url, with a plain hash for a short list such as the S8 picks (`#picks=0`). Heavy results are cached in IndexedDB keyed by content hash. There are no accounts and no cookies.
 
 ## Degradation
 
@@ -67,16 +73,15 @@ The status bar names the active path. Every scene ships an accessible table and 
 
 ## Budgets (gzip)
 
-| Asset | Budget |
-|---|---|
-| Initial JS / CSS | 150 KB / 30 KB |
-| Core WASM | 700 KB |
-| NPE weights | 700 KB |
-| three.js (lazy) | 250 KB |
-| Fonts | 150 KB |
-| Datasets | 2 MB |
-| Total site | 60 MB |
+| Asset | Budget | Measured |
+|---|---|---|
+| JS / CSS | 150 KB / 30 KB | 127.6 KB / 15.8 KB |
+| Core WASM | 700 KB | 183.6 KB |
+| NPE weights | 700 KB | 457.1 KB |
+| Fonts | 150 KB | 20.6 KB |
+| Datasets | 2 MB | 4.5 KB |
+| Total site | 60 MB | 844.3 KB |
 
-`scripts/size-budget.mjs` enforces these in CI. Current scaffold: 38.2 KB JS, 2.8 KB CSS, 94.0 KB fonts, 138.9 KB total.
+`scripts/size-budget.mjs` enforces these in CI. The measured column is a local production build on 2026-12-14; CI re-measures it on every pull request.
 
 Full detail: [`docs/architecture.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/architecture.md).

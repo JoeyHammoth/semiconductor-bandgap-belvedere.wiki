@@ -24,6 +24,7 @@ The canonical list is [`GLOSSARY.md`](https://github.com/JoeyHammoth/semiconduct
 - **Occam factor** — automatic complexity penalty, reported as information `H`.
 - **SVGD** — Stein variational gradient descent; deterministic particles with attraction and repulsion.
 - **Sinkhorn** — entropic optimal transport, used for posterior morphing.
+- **Displacement interpolation** — the S5 morph: hard-assign each source particle a target, sort each group by projection on the mean difference, then interpolate linearly. Ties go to the lowest target, so endpoints are bit-identical.
 - **Sliced Wasserstein-2** — average 1D Wasserstein over random projections; cheap agreement metric.
 - **NPE** — neural posterior estimation, amortised inference with a conditional density estimator.
 - **SBC / TARP** — calibration tests: rank histograms and expected coverage.
@@ -37,7 +38,7 @@ The canonical list is [`GLOSSARY.md`](https://github.com/JoeyHammoth/semiconduct
 
 - **Scene (S0–S10)** — self-contained visual module with a documented data source and accessible equivalent.
 - **Ledger (S10)** — evidence comparison table; also the accessible form of model comparison.
-- **Receipts** — footer with commit hash, data hash, test status and bundle size.
+- **Receipts** — footer with commit hash, data state, test status and bundle size.
 - **Degradation path** — documented fallback when WebGPU, workers or WASM are unavailable.
-- **Simulator mode** — site running on synthetic data because real data cannot yet be published.
+- **Simulator mode** — site running on literature parameters and the report summary, because no dataset can be published.
 - **Sloppy axis** — Fisher eigenvector along which the posterior is widest; target of experiment design.

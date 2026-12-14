@@ -1,48 +1,46 @@
 # Band-Gap Observatory
 
-**A browser-native, zero-backend instrument for interrogating a real diode-thermometry measurement.**
+A browser-native, zero-backend instrument for an undergraduate diode-thermometry experiment.
 
-> Given a real, imperfect measurement, how much do we actually know about the band gap, which assumptions does the data support, and what should we measure next?
+**Live site:** <https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/>
 
-An undergraduate lab measures a diode's forward voltage while a Peltier stage sweeps temperature, fits a straight line, and reads the intercept as the band gap. That analysis assumes an ideal diode, a temperature-independent prefactor, no series resistance and no sensor lag. This project tests those assumptions against the data.
+The lab measures a diode's forward voltage as a Peltier stage sweeps its temperature, fits a straight line, and calls the intercept the band gap. That analysis assumes an ideal diode, a temperature-independent prefactor, no series resistance and no sensor lag. This project tests those assumptions against simulations and the surviving report summary, then recommends the measurement that would settle the open question.
 
-The likely honest headline is **sloppiness**: over a 60–100 K window around room temperature, the gap, the prefactor and the ideality are nearly collinear, so the intercept constrains a mixture rather than the gap alone.
+The most interesting result may be negative: over a 60–100 K window the fit parameters are nearly collinear, so the intercept is a mixture of the gap, the prefactor and the ideality. The instrument shows that degeneracy instead of hiding it.
+
+## Scenes
+
+Every scene runs its physics in Rust → WebAssembly in your browser, ships a table equal to its drawing, and states when its particles are synthetic.
+
+| | Scene | Route | What it computes |
+|---|---|---|---|
+| S0 | The Gap | [`/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/) | Varshni gap at a chosen temperature, and the emission colour derived from it |
+| S1 | The Noisy Line | [`/infer/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/infer/) | MCLMC posterior, 500 posterior lines, predictive band, fail-closed diagnostics |
+| S2 | Shrinking Light | [`/evidence/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/evidence/) | Nested-sampling evidence with a scrubbable live-point trace |
+| S3 | The Swarm | [`/evidence/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/evidence/) | SVGD particles against an MCLMC sample, compared by sliced Wasserstein-2 |
+| S4 | Sloppiness | [`/evidence/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/evidence/) | Fisher eigenvalues, the Cramér–Rao ellipse, a temperature-range slider |
+| S5 | Morph | [`/explore/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/explore/) | Sinkhorn coupling and displacement paths between two synthetic posteriors |
+| S6 | Thermal Twin | [`/thermal/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/thermal/) | UKF/RTS junction estimate, Matérn discrepancy, DMDc and grey-box constants, PID-versus-MPC race |
+| S7 | Crystal to Colour | planned | Band structure and DOS, an LED in its emitted colour, the CIE diagram |
+| S8 | Next Measurement | [`/design/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/design/) | Expected information gain, the D-optimal pick, a reader-versus-designer game |
+| S10 | Evidence Ledger | [`/ledger/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/ledger/) | Evidence, Bayes factors, PSIS-LOO, Pareto-k and prior sensitivity |
+
+The guided tour at [`/story/`](https://joeyhammoth.github.io/semiconductor-bandgap-belvedere/story/) walks the arc in about 90 seconds, with captions and keyboard control.
+
+## The one rule
+
+Nothing is presented as measured when it is simulated. The original recordings were lost, so the site uses labelled literature parameters and the report's published summary; no measured dataset is published, and none will be reconstructed.
 
 ## Status
 
-| Phase | State |
-|---|---|
-| 0 — Walking skeleton | **in progress**: repo, docs, CI, shell, worker pool done; data and physics audits open |
-| 1 — Physics, AD, sampler, hero | planned |
-| 2 — Evidence, sloppiness, swarm | planned |
-| 3 — Amortised inference, **v0.1.0** | planned |
-| 4–7 | planned |
+Phase 5: the design pair and the transport scene are in place. The thermal readouts, synthetic M0–M4 references, fail-closed diagnostics and MCLMC remain the foundation. The plan is in [Roadmap](Roadmap).
 
-The site is not yet deployed with real data. Until consent and attribution are resolved it runs in simulator mode.
+## Where to go next
 
-## Start here
+- [Architecture](Architecture) — boundaries, worker model, budgets, degradation.
+- [Physics and models](Physics-and-Models) — the forward model and the model variants.
+- [Inference and validation](Inference-and-Validation) — engines, diagnostics, and where each claim is checked.
+- [Data and provenance](Data-and-Provenance) — why there is no dataset, and what replaced it.
+- [Contributing](Contributing) — setup, checks and the review rules.
 
-- [Architecture](Architecture) — what runs where, and why there is no server
-- [Physics and models](Physics-and-Models) — the forward model and M0–M6
-- [Inference and validation](Inference-and-Validation) — samplers, evidence, calibration, tolerances
-- [Data and provenance](Data-and-Provenance) — schema, hashing, consent gate
-- [Deployment](Deployment) — GitHub Pages, base path, budgets
-- [Roadmap](Roadmap) — phases, tickets, definition of done
-- [Contributing](Contributing) — workflow and invariants
-- [Glossary](Glossary) — shared vocabulary
-
-## Repository documents
-
-The wiki summarises. The normative documents live in the repository:
-
-| Document | Contents |
-|---|---|
-| [`README.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere#readme) | framing, honesty statement, quickstart |
-| [`docs/model.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/model.md) | model specification |
-| [`docs/architecture.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/architecture.md) | boundaries, budgets, invariants |
-| [`docs/validation.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/validation.md) | claims, tests, tolerances, status |
-| [`docs/physics-audit.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/physics-audit.md) | what the lab numbers mean (open) |
-
-## What this is not
-
-No new physics, no claim to beat published band gaps, no server, no accounts, no tracking, no control of real hardware from the public site. Every number must trace to code, a hash-pinned dataset and a commit.
+The repository documents are the source of truth: [`README`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere#readme), [`docs/validation.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/validation.md), [`docs/architecture.md`](https://github.com/JoeyHammoth/semiconductor-bandgap-belvedere/blob/main/docs/architecture.md).
